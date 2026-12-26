@@ -1,0 +1,68 @@
+# Kaggle profile: 2x Tesla T4 (16 GB each, compute capability 7.5 -> no bf16, use --dtype half).
+# One vLLM server per GPU, so the two edge instances do NOT share a device here.
+# Start servers with remote/serve_vllm.sh and expose them with remote/tunnel.sh; put the tunnel
+# URLs in the environment variables below (or in .env when the gateway runs on the laptop).
+profile: kaggle
+hardware: kaggle-2xT4
+
+slo_ms_per_token: ${SLO_MS_PER_TOKEN:-60}   # set from profiling (see profiling/fit)
+latency_file: ${LATENCY_FILE:-artifacts/latency_kaggle-2xT4.json}   # fitted constants override the defaults below
+utility:
+  alpha: 0.3
+  beta: 1.0
+  cost_ref: 0.001
+  impact_weight: 0.05
+privacy:
+  mode: hard
+  sanitize_level1: true
+  use_presidio: ${USE_PRESIDIO:-false}
+  soft_penalty: 0.5
+
+# quality_source = the RouterBench model whose logged scores stand in for this tier.
+# The data-prep script checks these names against the actual RouterBench columns and stops
+# with the list of available names if one is wrong.
+# Prices: cloud models are charged at the list price of the RouterBench model they stand in for,
+# so quality and cost come from the same model.
+models:
+  - name: edge-small
+    tier: edge
+    backend: openai
+    served_model: ${EDGE_SMALL_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+    base_url: ${EDGE_SMALL_URL:-http://localhost:8001/v1}
+    device: t4-0
+    local_cost_per_s: 0.000023        # ~70 W energy + amortized T4, USD/s
+    max_batch: 32
+    kv_capacity_tokens: 60000
+    quality_source: mistralai/mistral-7b-chat
+    latency: {a0: 25, a1: 0.08, b0: 18, b1: 0.002, c1: 0.0}
+  - name: edge-medium
+    tier: edge
+    backend: openai
+    served_model: ${EDGE_MEDIUM_MODEL:-Qwen/Qwen2.5-3B-Instruct}
+    base_url: ${EDGE_MEDIUM_URL:-http://localhost:8002/v1}
+    device: t4-1
+    local_cost_per_s: 0.000023
+    max_batch: 32
+    kv_capacity_tokens: 40000
+    quality_source: WizardLM/WizardLM-13B-V1.2
+    latency: {a0: 40, a1: 0.15, b0: 30, b1: 0.004, c1: 0.0}
+  - name: cloud-mid
+    tier: cloud
+    backend: openai
+    served_model: ${CLOUD_MID_MODEL:-llama-3.3-70b-versatile}
+    base_url: ${CLOUD_MID_URL:-https://api.groq.com/openai/v1}
+    api_key_env: CLOUD_MID_KEY
+    price_in: 1.0                     # gpt-3.5-turbo-1106 list price, USD / 1M tokens
+    price_out: 2.0
+    quality_source: gpt-3.5-turbo-1106
+    latency: {a0: 300, a1: 0.02, b0: 6, b1: 0.0, rtt_ms: 150, jitter: 0.2}
+  - name: cloud-strong
+    tier: cloud
+    backend: openai
+    served_model: ${CLOUD_STRONG_MODEL:-gemini-2.5-flash}
+    base_url: ${CLOUD_STRONG_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+    api_key_env: CLOUD_STRONG_KEY
+    price_in: 10.0                    # gpt-4-1106-preview list price
+    price_out: 30.0
+    quality_source: gpt-4-1106-preview
+    latency: {a0: 600, a1: 0.03, b0: 12, b1: 0.0, rtt_ms: 150, jitter: 0.25}

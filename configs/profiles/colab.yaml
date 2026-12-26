@@ -1,0 +1,61 @@
+# Colab (free) profile: 1x Tesla T4 16 GB. Both edge models share ONE GPU, so they slow each
+# other down (c1 > 0). Start each vLLM server with --gpu-memory-utilization 0.42.
+profile: colab
+hardware: colab-1xT4
+
+slo_ms_per_token: ${SLO_MS_PER_TOKEN:-60}
+latency_file: ${LATENCY_FILE:-artifacts/latency_colab-1xT4.json}
+utility:
+  alpha: 0.3
+  beta: 1.0
+  cost_ref: 0.001
+  impact_weight: 0.05
+privacy:
+  mode: hard
+  sanitize_level1: true
+  use_presidio: ${USE_PRESIDIO:-false}
+  soft_penalty: 0.5
+
+models:
+  - name: edge-small
+    tier: edge
+    backend: openai
+    served_model: ${EDGE_SMALL_MODEL:-Qwen/Qwen2.5-0.5B-Instruct}
+    base_url: ${EDGE_SMALL_URL:-http://localhost:8001/v1}
+    device: t4-0
+    local_cost_per_s: 0.000023
+    max_batch: 32
+    kv_capacity_tokens: 30000
+    quality_source: mistralai/mistral-7b-chat
+    latency: {a0: 20, a1: 0.05, b0: 14, b1: 0.0015, c1: 0.001}
+  - name: edge-medium
+    tier: edge
+    backend: openai
+    served_model: ${EDGE_MEDIUM_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+    base_url: ${EDGE_MEDIUM_URL:-http://localhost:8002/v1}
+    device: t4-0
+    local_cost_per_s: 0.000023
+    max_batch: 32
+    kv_capacity_tokens: 30000
+    quality_source: WizardLM/WizardLM-13B-V1.2
+    latency: {a0: 25, a1: 0.08, b0: 20, b1: 0.002, c1: 0.0015}
+  - name: cloud-mid
+    tier: cloud
+    backend: openai
+    served_model: ${CLOUD_MID_MODEL:-llama-3.3-70b-versatile}
+    base_url: ${CLOUD_MID_URL:-https://api.groq.com/openai/v1}
+    api_key_env: CLOUD_MID_KEY
+    price_in: 1.0
+    price_out: 2.0
+    quality_source: gpt-3.5-turbo-1106
+    latency: {a0: 300, a1: 0.02, b0: 6, b1: 0.0, rtt_ms: 150, jitter: 0.2}
+  - name: cloud-strong
+    tier: cloud
+    backend: openai
+    served_model: ${CLOUD_STRONG_MODEL:-gemini-2.5-flash}
+    base_url: ${CLOUD_STRONG_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+    api_key_env: CLOUD_STRONG_KEY
+    price_in: 10.0
+    price_out: 30.0
+    quality_source: gpt-4-1106-preview
+    latency: {a0: 600, a1: 0.03, b0: 12, b1: 0.0, rtt_ms: 150, jitter: 0.25}

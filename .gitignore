@@ -1,0 +1,21 @@
+# Reference papers (copyrighted PDFs, not redistributed)
+refs/
+docs/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Large or generated data: produced on Kaggle/Colab/DGX, never committed
+data/raw/
+artifacts/
+results/
+logs/
+bin/
+*.tgz

@@ -1,0 +1,64 @@
+# DGX Spark profile: GB10 (ARM64), 128 GB unified memory, ~273 GB/s bandwidth.
+# All instances share one GPU and one memory bus -> c1 (cross-instance slow-down) matters.
+# Serve with NVIDIA's DGX Spark vLLM container (remote/dgx/serve_containers.sh).
+# Optional "cloud-standin": a large local model labelled as cloud, charged at a cloud list price
+# with an added round trip, used for load tests that free-tier rate limits would distort.
+profile: dgx
+hardware: dgx-spark
+
+slo_ms_per_token: ${SLO_MS_PER_TOKEN:-60}
+latency_file: ${LATENCY_FILE:-artifacts/latency_dgx-spark.json}
+utility:
+  alpha: 0.3
+  beta: 1.0
+  cost_ref: 0.001
+  impact_weight: 0.05
+privacy:
+  mode: hard
+  sanitize_level1: true
+  use_presidio: ${USE_PRESIDIO:-true}
+  soft_penalty: 0.5
+
+models:
+  - name: edge-small
+    tier: edge
+    backend: openai
+    served_model: ${EDGE_SMALL_MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+    base_url: ${EDGE_SMALL_URL:-http://localhost:8001/v1}
+    device: gb10
+    local_cost_per_s: 0.00005         # ~240 W energy + amortized hardware, USD/s
+    max_batch: 64
+    kv_capacity_tokens: 200000
+    quality_source: mistralai/mistral-7b-chat
+    latency: {a0: 15, a1: 0.03, b0: 10, b1: 0.0008, c1: 0.0005}
+  - name: edge-medium
+    tier: edge
+    backend: openai
+    served_model: ${EDGE_MEDIUM_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+    base_url: ${EDGE_MEDIUM_URL:-http://localhost:8002/v1}
+    device: gb10
+    local_cost_per_s: 0.00005
+    max_batch: 64
+    kv_capacity_tokens: 200000
+    quality_source: WizardLM/WizardLM-13B-V1.2
+    latency: {a0: 30, a1: 0.08, b0: 35, b1: 0.002, c1: 0.0012}
+  - name: cloud-mid
+    tier: cloud
+    backend: openai
+    served_model: ${CLOUD_MID_MODEL:-llama-3.3-70b-versatile}
+    base_url: ${CLOUD_MID_URL:-https://api.groq.com/openai/v1}
+    api_key_env: CLOUD_MID_KEY
+    price_in: 1.0
+    price_out: 2.0
+    quality_source: gpt-3.5-turbo-1106
+    latency: {a0: 300, a1: 0.02, b0: 6, b1: 0.0, rtt_ms: 150, jitter: 0.2}
+  - name: cloud-strong
+    tier: cloud
+    backend: openai
+    served_model: ${CLOUD_STRONG_MODEL:-gemini-2.5-flash}
+    base_url: ${CLOUD_STRONG_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+    api_key_env: CLOUD_STRONG_KEY
+    price_in: 10.0
+    price_out: 30.0
+    quality_source: gpt-4-1106-preview
+    latency: {a0: 600, a1: 0.03, b0: 12, b1: 0.0, rtt_ms: 150, jitter: 0.25}

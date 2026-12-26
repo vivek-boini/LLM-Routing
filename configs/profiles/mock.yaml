@@ -1,0 +1,53 @@
+# Laptop profile: no GPU, no downloads, no API keys.
+# Every model is a mock backend that sleeps for a simulated time computed from the latency
+# parameters below. Use it to develop and test the gateway, router, privacy layer and simulator.
+profile: mock
+hardware: laptop (mock backends only)
+
+slo_ms_per_token: 50          # latency requirement L (average ms per output token, end to end)
+utility:
+  alpha: 0.3                  # weight of cost (relative to cost_ref)
+  beta: 1.0                   # weight of the SLO-violation hinge
+  cost_ref: 0.001             # USD; a request costing this much loses alpha quality points
+  impact_weight: 0.05         # penalty per running request pushed over the SLO
+privacy:
+  mode: hard                  # hard | soft | off
+  sanitize_level1: true       # allow level-1 requests to reach the cloud after placeholder sanitizing
+  use_presidio: false
+  soft_penalty: 0.5           # only used when mode = soft
+
+mock_speedup: 50              # mock backends sleep simulated_time / speedup
+
+models:
+  - name: edge-small
+    tier: edge
+    backend: mock
+    device: laptop-gpu
+    local_cost_per_s: 0.00003
+    max_batch: 16
+    kv_capacity_tokens: 40000
+    prior_quality: 0.45
+    latency: {a0: 30, a1: 0.05, b0: 12, b1: 0.0015, c1: 0.0008}
+  - name: edge-medium
+    tier: edge
+    backend: mock
+    device: laptop-gpu
+    local_cost_per_s: 0.00003
+    max_batch: 16
+    kv_capacity_tokens: 40000
+    prior_quality: 0.55
+    latency: {a0: 40, a1: 0.1, b0: 22, b1: 0.003, c1: 0.0015}
+  - name: cloud-mid
+    tier: cloud
+    backend: mock
+    price_in: 1.0
+    price_out: 2.0
+    prior_quality: 0.65
+    latency: {a0: 250, a1: 0.02, b0: 8, b1: 0.0, rtt_ms: 120, jitter: 0.15}
+  - name: cloud-strong
+    tier: cloud
+    backend: mock
+    price_in: 10.0
+    price_out: 30.0
+    prior_quality: 0.8
+    latency: {a0: 500, a1: 0.03, b0: 15, b1: 0.0, rtt_ms: 120, jitter: 0.2}
