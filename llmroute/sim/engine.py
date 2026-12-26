@@ -23,7 +23,7 @@ import numpy as np
 from llmroute.config import RouterConfig
 from llmroute.privacy.audit import leaked_after_sanitizing
 from llmroute.state import InstanceState, RunningReq, SystemState
-from llmroute.types import Decision, ModelSpec, Span
+from llmroute.types import Decision, ModelSpec, Span, deadline_ms
 
 
 @dataclass
@@ -194,7 +194,7 @@ class Simulator:
     def _record(self, req, decision, arrival, first, finish, out_tokens, cost, quality, leaked, rejected=False):
         e2e = finish - arrival
         mspt = e2e / max(1, out_tokens) if not rejected else float("inf")
-        slo = self.cfg.slo_ms_per_token
+        met = (not rejected) and e2e <= deadline_ms(out_tokens, self.cfg.slo_ms_per_token, self.cfg.slo_base_ms)
         rec = {
             "id": req.id,
             "policy": decision.policy,
@@ -208,8 +208,8 @@ class Simulator:
             "in_tokens": req.in_tokens,
             "out_tokens": out_tokens,
             "quality": quality,
-            "slo_met": (not rejected) and mspt <= slo,
-            "qos": quality * float((not rejected) and mspt <= slo),
+            "slo_met": met,
+            "qos": quality * float(met),
             "cost": cost,
             "sensitivity_detected": decision.sensitivity,
             "sensitivity_true": max((s.level for s in req.true_spans), default=0),

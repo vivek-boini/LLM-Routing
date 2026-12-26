@@ -48,7 +48,7 @@ class RoutingEnvCore:
     def _decide_next(self):
         r = self.reqs[self.i]
         self.sim.advance_to(r.arrival_ms)
-        rr = RouteRequest(r.id, r.prompt, r.in_tokens, self.cfg.slo_ms_per_token)
+        rr = RouteRequest(r.id, r.prompt, r.in_tokens, self.cfg.slo_ms_per_token, self.cfg.slo_base_ms)
         self.decision = self.router.decide(rr, self.sim.state(), spans=r.detected_spans)
         self.obs, self.mask = observation(self.capture.ctx, self.models, self.cfg.utility.cost_ref)
 

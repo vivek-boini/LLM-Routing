@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from llmroute.types import LatencyParams
+from llmroute.types import LatencyParams, deadline_ms
 
 
 def estimate_wait_ms(
@@ -56,8 +56,9 @@ def impact_on_running(
     slo_ms_per_token: float,
     batch_tokens: float,
     other_tokens: float = 0.0,
+    slo_base_ms: float = 0.0,
 ) -> int:
-    """Number of running requests predicted to miss the SLO after a new request joins.
+    """Number of running requests predicted to miss their deadline after a new request joins.
 
     running: list of (arrival_ms, generated_tokens, expected_total_out_tokens).
     """
@@ -68,7 +69,7 @@ def impact_on_running(
     for arrival_ms, generated, expected in running:
         remaining = max(0.0, expected - generated)
         finish = now_ms + remaining * new_tpot
-        if (finish - arrival_ms) / max(1.0, expected) > slo_ms_per_token:
+        if finish - arrival_ms > deadline_ms(expected, slo_ms_per_token, slo_base_ms):
             hits += 1
     return hits
 

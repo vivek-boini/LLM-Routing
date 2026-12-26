@@ -71,6 +71,18 @@ class RouteRequest:
     prompt: str
     prompt_tokens: int
     slo_ms_per_token: float
+    slo_base_ms: float = 0.0
+
+
+def deadline_ms(out_tokens: float, slo_ms_per_token: float, slo_base_ms: float = 0.0) -> float:
+    """Latency requirement for a request: a fixed allowance plus a per-output-token budget.
+
+    With slo_base_ms = 0 this is exactly the base paper's per-token requirement
+    (e2e / out_tokens <= L). The fixed allowance keeps the requirement meaningful for very
+    short answers (RouterBench multiple-choice tasks answer in 1-3 tokens), where a pure
+    per-token limit would count any network round trip as a violation.
+    """
+    return slo_base_ms + slo_ms_per_token * max(1.0, float(out_tokens))
 
 
 @dataclass

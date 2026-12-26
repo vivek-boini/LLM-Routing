@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from llmroute.types import RouteRequest, Tier
+from llmroute.types import RouteRequest, Tier, deadline_ms
 
 
 @dataclass
@@ -31,9 +31,13 @@ class Context:
     slo_ms_per_token: float
     true_quality: dict[str, float] | None = None  # only for the offline oracle
     extra: dict = field(default_factory=dict)
+    slo_base_ms: float = 0.0
 
     def by_name(self, name: str) -> Candidate | None:
         return next((c for c in self.candidates if c.name == name), None)
+
+    def deadline(self, c: Candidate) -> float:
+        return deadline_ms(c.length, self.slo_ms_per_token, self.slo_base_ms)
 
 
 class Policy:

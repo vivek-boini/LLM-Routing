@@ -5,6 +5,7 @@ profile: mock
 hardware: laptop (mock backends only)
 
 slo_ms_per_token: 50          # latency requirement L (average ms per output token, end to end)
+slo_base_ms: 1000              # deadline = slo_base_ms + slo_ms_per_token * output tokens (0 = base paper)
 utility:
   alpha: 0.3                  # weight of cost (relative to cost_ref)
   beta: 1.0                   # weight of the SLO-violation hinge

@@ -7,6 +7,7 @@ profile: dgx
 hardware: dgx-spark
 
 slo_ms_per_token: ${SLO_MS_PER_TOKEN:-60}
+slo_base_ms: ${SLO_BASE_MS:-2000}          # deadline = slo_base_ms + slo_ms_per_token * output tokens (0 = base paper)
 latency_file: ${LATENCY_FILE:-artifacts/latency_dgx-spark.json}
 utility:
   alpha: 0.3

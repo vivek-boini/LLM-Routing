@@ -107,7 +107,7 @@ def create_app(profile: str | None = None, policy_name: str | None = None, backe
         rid = uuid.uuid4().hex[:12]
         now_ms = time.time() * 1000
         prompt = "\n".join(str(m.get("content", "")) for m in req.messages)
-        rr = RouteRequest(rid, prompt, estimate_tokens(prompt), cfg.slo_ms_per_token)
+        rr = RouteRequest(rid, prompt, estimate_tokens(prompt), cfg.slo_ms_per_token, cfg.slo_base_ms)
 
         if req.model != "auto":  # explicit model: still subject to the privacy mask
             if req.model not in router.specs:

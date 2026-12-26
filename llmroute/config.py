@@ -44,6 +44,7 @@ class RouterConfig:
     hardware: str
     models: list[ModelSpec]
     slo_ms_per_token: float = 50.0
+    slo_base_ms: float = 0.0
     utility: UtilityConfig = field(default_factory=UtilityConfig)
     privacy: PrivacyConfig = field(default_factory=PrivacyConfig)
     latency_file: str | None = None
@@ -112,6 +113,7 @@ def load_profile(name_or_path: str | None = None, *, use_dotenv: bool = True) ->
         hardware=raw.get("hardware", "unknown"),
         models=models,
         slo_ms_per_token=float(raw.get("slo_ms_per_token", 50.0)),
+        slo_base_ms=float(raw.get("slo_base_ms", 0.0)),
         utility=UtilityConfig(**(raw.get("utility") or {})),
         privacy=PrivacyConfig(**(raw.get("privacy") or {})),
         latency_file=raw.get("latency_file"),

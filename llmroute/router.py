@@ -70,6 +70,7 @@ class Router:
                 req.slo_ms_per_token,
                 inst.batch_tokens,
                 other,
+                req.slo_base_ms,
             )
             cost = spec.local_cost_per_s * (e2e / 1000.0) / max(1, inst.running + 1)
             queue = inst.running + inst.waiting
@@ -100,7 +101,7 @@ class Router:
             self.candidate(self.specs[name], mode, req, q_hat.get(name, 0.0), len_hat.get(name, 200.0), state, s > 0)
             for name, mode in elig.items()
         ]
-        ctx = Context(req, cands, req.slo_ms_per_token, true_quality)
+        ctx = Context(req, cands, req.slo_ms_per_token, true_quality, slo_base_ms=req.slo_base_ms)
         choice = self.policy.choose(ctx)
 
         # Enforcement lives here, outside the policy: an ineligible choice is never executed.

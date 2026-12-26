@@ -1,8 +1,10 @@
 """Greedy-utility policy (the proposed method):
 
-    U(r, m) = q̂ − α·Ĉ/cost_ref − β·max(0, L̂_tok − L)/L − γ·impact − soft-privacy penalty
+    U(r, m) = q̂ − α·Ĉ/cost_ref − β·max(0, L̂ − D)/D − γ·impact − soft-privacy penalty
 
-where L̂_tok is the predicted average latency per output token, L the SLO, and impact the
+where L̂ is the predicted end-to-end latency, D = slo_base_ms + L·ℓ̂ the request's deadline
+(L the per-token requirement, ℓ̂ the predicted output length; slo_base_ms = 0 gives the base
+paper's per-token requirement), and impact the
 number of running requests the new one would push over the SLO (the base paper's action-impact
 idea used greedily instead of through RL).
 """
@@ -30,16 +32,16 @@ class GreedyUtility(Policy):
         self.name = name or f"greedy-a{alpha:g}-b{beta:g}"
         self.last_scores: dict[str, float] = {}
 
-    def utility(self, c, slo: float) -> float:
+    def utility(self, c, deadline: float) -> float:
         u = c.q - self.alpha * c.cost / self.cost_ref
-        u -= self.beta * max(0.0, c.ms_per_token - slo) / slo
+        u -= self.beta * max(0.0, c.e2e_ms - deadline) / deadline
         u -= self.impact_weight * c.impact
         if c.tier == "cloud" and c.sensitive and c.mode == "plain":
             u -= self.soft_privacy_penalty
         return u
 
     def choose(self, ctx: Context):
-        self.last_scores = {c.name: self.utility(c, ctx.slo_ms_per_token) for c in ctx.candidates}
+        self.last_scores = {c.name: self.utility(c, ctx.deadline(c)) for c in ctx.candidates}
         if not self.last_scores:
             return None
         best = max(self.last_scores, key=self.last_scores.get)

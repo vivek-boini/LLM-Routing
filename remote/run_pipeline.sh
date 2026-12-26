@@ -49,6 +49,10 @@ if has sim; then
   python -m llmroute.sim.run --profile "$PROFILE" --outcomes $A/outcomes.csv.gz \
     --burstgpt $A/burstgpt_timestamps.csv.gz --arrival both --rates 1,2,4,8 \
     --policies greedy,quality-only,jsq,threshold-0.1,fused,always-edge,always-cloud,random,oracle-quality \
-    --privacy-modes hard,soft,off --seeds 0,1,2 --out results/e3_e4
+    --privacy-modes hard,soft,off --seeds 0,1,2 --long-frac ${LONG_FRAC:-0.5} --out results/e3_e4
+  # E2: cost-quality on the table as it is (no load), the RouterBench-comparable setting
+  python -m llmroute.sim.run --profile "$PROFILE" --outcomes $A/outcomes.csv.gz --arrival poisson --rates 0.2 \
+    --policies greedy,quality-only,threshold-0.05,threshold-0.1,threshold-0.2,always-edge,always-cloud,random,oracle-quality \
+    --seeds 0 --n 3000 --out results/e2
 fi
 echo "done. Copy artifacts/ and results/ back (small files) — see remote/README.md"

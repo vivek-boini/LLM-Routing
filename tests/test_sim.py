@@ -79,3 +79,18 @@ def test_rl_env_core_steps(setup):
         steps += 1
     assert steps == 50 and np.isfinite(total)
     assert len(env.sim.records) == 50
+
+
+def test_deadline_matches_base_paper_when_base_is_zero():
+    from llmroute.types import deadline_ms
+
+    assert deadline_ms(100, 30, 0) == 3000  # e2e <= L * tokens  <=>  e2e / tokens <= L
+    assert deadline_ms(1, 30, 2000) == 2030  # short answers get the fixed allowance
+
+
+def test_long_frac_mix(setup):
+    cfg, test, _, _ = setup
+    arr = poisson_arrivals(200, 2, np.random.default_rng(0))
+    reqs = requests_from_table(test, cfg.names, arr, np.random.default_rng(1), long_frac=0.25, long_min_tokens=150)
+    share = np.mean([np.median(list(r.true_len.values())) >= 150 for r in reqs])
+    assert abs(share - 0.25) < 1e-9

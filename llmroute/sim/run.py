@@ -49,7 +49,7 @@ def simulate(cfg: RouterConfig, router: Router, requests: list[SimRequest], seed
     for r in sorted(requests, key=lambda r: r.arrival_ms):
         sim.advance_to(r.arrival_ms)
         feed_completions(router, sim)
-        rr = RouteRequest(r.id, r.prompt, r.in_tokens, cfg.slo_ms_per_token)
+        rr = RouteRequest(r.id, r.prompt, r.in_tokens, cfg.slo_ms_per_token, cfg.slo_base_ms)
         d = router.decide(rr, sim.state(), spans=r.detected_spans, true_quality=r.true_q)
         sim.submit(r, d)
     sim.drain()
@@ -81,6 +81,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default="results/sim")
     ap.add_argument("--save-records", action="store_true")
     ap.add_argument("--calibration-rate", type=float, default=0.05, help="online latency calibration; 0 = off (ablation)")
+    ap.add_argument("--long-frac", type=float, default=None, help="share of long-answer requests (default: table as is)")
+    ap.add_argument("--long-min-tokens", type=int, default=16)
     a = ap.parse_args(argv)
 
     base_cfg = load_profile(a.profile)
@@ -112,7 +114,7 @@ def main(argv=None) -> int:
             for rate in [float(r) for r in a.rates.split(",")]:
                 rng = np.random.default_rng(seed)
                 arr = poisson_arrivals(a.n, rate, rng) if kind == "poisson" else burstgpt_arrivals(trace, a.n, rate, rng)
-                reqs = requests_from_table(table, models, arr, np.random.default_rng(seed + 1000), detector=detector)
+                reqs = requests_from_table(table, models, arr, np.random.default_rng(seed + 1000), detector=detector, long_frac=a.long_frac, long_min_tokens=a.long_min_tokens)
                 for pmode in a.privacy_modes.split(","):
                     cfg = dataclasses.replace(base_cfg, privacy=dataclasses.replace(base_cfg.privacy, mode=pmode))
                     for pname in a.policies.split(","):
@@ -121,7 +123,7 @@ def main(argv=None) -> int:
                         t0 = time.perf_counter()
                         recs = simulate(cfg, router, reqs, seed=seed)
                         s = summarize(recs)
-                        s.update(policy=pname, privacy=pmode, arrival=kind, rate=rate, seed=seed, burstiness=burstiness(arr), wall_s=time.perf_counter() - t0)
+                        s.update(policy=pname, privacy=pmode, arrival=kind, rate=rate, seed=seed, burstiness=burstiness(arr), long_frac=a.long_frac, wall_s=time.perf_counter() - t0)
                         rows.append(s)
                         print(f"{kind:8s} rate={rate:<5g} seed={seed} privacy={pmode:4s} {pname:16s} q={s['quality']:.3f} qos={s['qos']:.3f} slo={s['slo_attainment']:.2f} p95={s['e2e_p95_ms']:.0f}ms cost/1k=${s['cost_per_1k_usd']:.3f} cloud={s['cloud_share']:.2f} leak={s['leak_request_rate']:.2f}")
                         if a.save_records:

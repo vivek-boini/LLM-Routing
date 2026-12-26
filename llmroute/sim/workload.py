@@ -52,11 +52,34 @@ def requests_from_table(
     rng: np.random.Generator,
     prompt_col: str = "prompt",
     detector=None,
+    long_frac: float | None = None,
+    long_min_tokens: int = 16,
 ) -> list[SimRequest]:
     """One request per arrival, sampling table rows without replacement (with replacement if
-    there are more arrivals than rows)."""
-    replace = len(arrivals_ms) > len(table)
-    rows = table.iloc[rng.choice(len(table), size=len(arrivals_ms), replace=replace)]
+    there are more arrivals than rows).
+
+    long_frac: if set, that share of requests is drawn from "long-answer" rows (median true
+    output length across models >= long_min_tokens) and the rest from short-answer rows.
+    RouterBench is dominated by 1-3 token multiple-choice answers, which put almost no decode
+    load on a GPU; load experiments should fix the mix explicitly and report it.
+    """
+    n = len(arrivals_ms)
+    if long_frac is None:
+        replace = n > len(table)
+        idx = rng.choice(len(table), size=n, replace=replace)
+    else:
+        med = table[[f"len::{m}" for m in models]].median(axis=1).to_numpy()
+        long_rows, short_rows = np.where(med >= long_min_tokens)[0], np.where(med < long_min_tokens)[0]
+        n_long = int(round(n * long_frac))
+        if (n_long and not len(long_rows)) or (n - n_long and not len(short_rows)):
+            raise ValueError(f"table has {len(long_rows)} long and {len(short_rows)} short rows; cannot build long_frac={long_frac}")
+        parts = []
+        for pool, k in ((long_rows, n_long), (short_rows, n - n_long)):
+            if k:
+                parts.append(rng.choice(pool, size=k, replace=k > len(pool)))
+        idx = rng.permutation(np.concatenate(parts))
+        replace = len(set(idx.tolist())) < n
+    rows = table.iloc[idx]
     out = []
     for i, ((_, row), t) in enumerate(zip(rows.iterrows(), arrivals_ms)):
         prompt = str(row[prompt_col])

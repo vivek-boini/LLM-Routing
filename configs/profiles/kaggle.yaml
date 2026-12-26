@@ -6,6 +6,7 @@ profile: kaggle
 hardware: kaggle-2xT4
 
 slo_ms_per_token: ${SLO_MS_PER_TOKEN:-60}   # set from profiling (see profiling/fit)
+slo_base_ms: ${SLO_BASE_MS:-2000}          # deadline = slo_base_ms + slo_ms_per_token * output tokens (0 = base paper)
 latency_file: ${LATENCY_FILE:-artifacts/latency_kaggle-2xT4.json}   # fitted constants override the defaults below
 utility:
   alpha: 0.3

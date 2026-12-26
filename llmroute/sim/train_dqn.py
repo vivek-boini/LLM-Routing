@@ -35,6 +35,7 @@ def main(argv=None) -> int:
     ap.add_argument("--steps", type=int, default=200_000)
     ap.add_argument("--save", default="artifacts/dqn_router.zip")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--long-frac", type=float, default=None, help="train on the same request mix as the evaluation")
     a = ap.parse_args(argv)
 
     from stable_baselines3 import DQN
@@ -60,7 +61,7 @@ def main(argv=None) -> int:
             arr = burstgpt_arrivals(trace, a.episode_len, rate, rng)
         else:
             arr = poisson_arrivals(a.episode_len, rate, rng)
-        workloads.append(requests_from_table(train, cfg.names, arr, rng, detector=detector))
+        workloads.append(requests_from_table(train, cfg.names, arr, rng, detector=detector, long_frac=a.long_frac))
 
     env = make_gym_env(RoutingEnvCore(cfg, predictor, detector, workloads, seed=a.seed))
     model = DQN("MlpPolicy", env, learning_rate=5e-4, buffer_size=100_000, learning_starts=2000, batch_size=128, gamma=0.95, target_update_interval=2000, exploration_fraction=0.3, verbose=1, seed=a.seed)
